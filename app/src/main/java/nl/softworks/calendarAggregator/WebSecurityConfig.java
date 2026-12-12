@@ -41,6 +41,9 @@ public class WebSecurityConfig {
     private DataSource dataSource;
 
     @Autowired
+    private AppMode appMode;
+
+    @Autowired
     public void configAuthentication(AuthenticationManagerBuilder auth) throws Exception {
         auth.jdbcAuthentication().passwordEncoder(new BCryptPasswordEncoder()) //
             .dataSource(dataSource) //
@@ -52,8 +55,16 @@ public class WebSecurityConfig {
     @Bean(name = "VaadinSecurityFilterChainBean")
     public SecurityFilterChain filterChain(HttpSecurity httpSecurity) throws Exception {
         httpSecurity
-                .authorizeHttpRequests(authorize -> authorize.requestMatchers("/app/**").authenticated())
-                .authorizeHttpRequests(authorize -> authorize.requestMatchers("/**").permitAll())
+                .authorizeHttpRequests(authorize -> {
+                    // a reader has no admin: every runtime write (entities, settings, "generate events") lives there
+                    if (appMode.isReader()) {
+                        authorize.requestMatchers("/app/**").denyAll();
+                    }
+                    else {
+                        authorize.requestMatchers("/app/**").authenticated();
+                    }
+                    authorize.requestMatchers("/**").permitAll();
+                })
                 .headers(headers -> headers
                         .frameOptions(frameOptions -> frameOptions.disable())
                         .contentSecurityPolicy(contentSecurityPolicy -> contentSecurityPolicy.policyDirectives(FRAME_ANCESTORS)))

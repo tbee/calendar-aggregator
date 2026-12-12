@@ -65,6 +65,15 @@ To run locally create an application-default.properties file in the `app/src/mai
 Running `mvn package` will create a bootable-jar that can be started using `java -jar`, optionally provide some configuration parameters via -D (like the HTTP ports as Spring has it), and that's it.
 Do search the log of the first start for 'note down' to get the password of the automatically created administrator user.
 
+## Writer and reader mode
+
+`calendaraggregator.app.mode` (env `CALENDARAGGREGATOR_APP_MODE`) decides whether this instance owns the data.
+Any value containing `reader` makes it a reader; everything else, including an empty value, is a writer.
+
+A reader does not write at all: it does not run the Liquibase migrations (the writer owns the schema), it does not
+create an administrator, it does not schedule the daily scrape, and the admin under `/app` is denied. One bean,
+`AppMode`, interprets the flag; every write path asks it.
+
 ## AI agent scraper
 The `AIAgent` source type sends a system and user prompt to an LLM and lets the model drive a
 real browser to find the events. The browser is a separate

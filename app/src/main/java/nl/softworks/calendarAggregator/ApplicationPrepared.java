@@ -5,7 +5,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationPreparedEvent;
 import org.springframework.context.ApplicationListener;
 import org.springframework.core.env.ConfigurableEnvironment;
+import org.springframework.core.env.MapPropertySource;
 import org.tbee.webstack.hsqldb.HsqlEmbeddedServer;
+
+import java.util.Map;
 
 /**
  * Must be registered in META-INF/spring.factories like so:
@@ -17,6 +20,16 @@ public class ApplicationPrepared implements ApplicationListener<ApplicationPrepa
     @Override
     public void onApplicationEvent(ApplicationPreparedEvent event) {
         ConfigurableEnvironment environment = event.getApplicationContext().getEnvironment();
+
+        // A reader never migrates: the writer owns the schema. This listener runs before the beans are created,
+        // so Liquibase's @ConditionalOnProperty(spring.liquibase.enabled) still sees this override.
+        String appMode = environment.getProperty(AppMode.PROPERTY_NAME, "");
+        if (AppMode.isReader(appMode)) {
+            if (LOGGER.isInfoEnabled()) LOGGER.info("Liquibase is disabled because {} is '{}'", AppMode.PROPERTY_NAME, appMode);
+            environment.getPropertySources().addFirst(new MapPropertySource("reader-mode",
+                    Map.of("spring.liquibase.enabled", "false")));
+        }
+
         String url = environment.getProperty("spring.datasource.url");
         String username = environment.getProperty("spring.datasource.username");
         String password = environment.getProperty("spring.datasource.password");
