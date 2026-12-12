@@ -41,6 +41,23 @@ Or can be exported in iCal format to be included in Google calendar.
 
 Both HTML and iCal views can be filtered using a lat/lon position and a as-the-crow-flies distance.
 
+## Embedding and language
+
+The public pages can be embedded in another application (currently an iframe on shallwedance.org). The outer
+application owns the language and passes it on the URL: `?lang=en`, `?lang=nl` or `?lang=de`.
+
+* `lang` on the request wins. Without it the `lang` cookie decides, and without that the pages are English.
+* The cookie is a session cookie, so it lives until the browser closes. Going back to English from a Dutch or
+  German session therefore needs an explicit `lang=en`; omitting the parameter keeps the cookie's language.
+* Inside a third-party iframe a browser may block the cookie. The parameter is then the only thing that keeps the
+  language, so the outer application should send it on every request.
+* The locale only reaches the public pages. The admin under `/app`, the iCal feed, `/sitemap.xml` and
+  `/robots.txt` stay English, and event, location and label texts keep the language of their source.
+* Title, subtitle and disclaimer are content, not code: they are translated in the admin under
+  `/app/settingstranslation`, one row per language; a blank field falls back to the English `Settings` row.
+* The cookie attributes follow `baseUrl`: over https it is `SameSite=None; Secure` so it survives the iframe, over
+  http it is `Lax`. Set `BASEURL` accordingly in production.
+
 ## Getting started
 
 To run locally create an application-default.properties file in the `app/src/main/resources` folder and set the database credentials `spring.datasource.password`.

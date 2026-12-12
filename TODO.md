@@ -6,11 +6,13 @@ other. This file records what is left to do on the *where* side and on the seam 
 
 Decisions taken (2026-11-08):
 
-- **English is the language of the site.** There is no i18n setup and none is added now: `lang="en"`, English
-  copy, English date formatting. Event and location names stay in the language their source wrote them.
-  (Consequence: a Dutch event on an English page. The venue and event subjects are the strongest local signal;
-  per-language URL variants are only worth it if the Dutch long tail turns out to matter more than the
-  international reach.)
+- **The public pages are multilingual (EN/NL/DE), the admin stays English** (revised 2026-12-12, supersedes the
+  earlier "English only" decision). The outer application owns the language and passes it as `?lang=`; a `lang`
+  cookie is the fallback, and English is the default. Copy lives in `messages.properties`,
+  `messages_nl.properties` and `messages_de.properties`; title, subtitle and disclaimer are content and live in
+  the `settings_translation` table, editable under `/app/settingstranslation`. The iCal feed, the sitemap, the
+  robots file and the admin stay English. Phrase-level UI copy is translated, but event, location and label
+  names/descriptions stay in the language their source wrote them (consequence: a Dutch event on a German page).
 - **Language belongs to the user, not to the location** (a Dutch dancer visits a German location), so a
   `CalendarLocation` gets no language or country metadata.
 - **`showHidden` stays** an undocumented filter parameter that may be used without login. It is covered by the
@@ -82,10 +84,21 @@ Release notes:
 
 ## Nits found on the way (not done)
 
-- [ ] `WebMvcConfig` is not annotated `@Configuration`, so it is dead code: its `LocaleChangeInterceptor` and
-      `messageSource` are not registered. Either annotate it or delete it (the application class already
-      provides both beans).
+- [x] `WebMvcConfig` was not annotated `@Configuration`, so it was dead code (done 2026-12-12): it is a
+      `@Configuration` now, registers `SupportedLocaleInterceptor`, and its duplicate `messageSource` bean is gone.
 - [ ] The head loads htmx, idiomorph, Bulma and a FontAwesome kit from three CDNs. For Core Web Vitals,
       self-host or defer what the first paint does not need.
-- [ ] The weekday header in `month.html` is hardcoded English. Correct while English is the default, but it is
-      where i18n would start.
+- [x] The weekday header in `month.html` was hardcoded English (done 2026-12-12): it is generated from
+      `DayOfWeek.getDisplayName(TextStyle.FULL, locale)` for the request locale.
+- [ ] Label and label-group names/descriptions are still English on the NL/DE pages, so the filter form reads
+      mixed-language. A translation path for them (the same table idea, per entity) is the follow-up.
+- [ ] The month header may ellipsise longer German weekday names ("Donnerstag") at narrow widths; consider
+      `TextStyle.SHORT` below a breakpoint.
+- [ ] `?lang=` on `/app` reaches the Vaadin servlet too. Harmless today because the admin is pinned to English,
+      but it means the admin is not *guaranteed* English if someone links there with the parameter.
+- [ ] The JVM default locale is pinned to English (`CalendarAggregateApplication.main`). `CalendarSource.nowFormatted`
+      formats a source url with that default, so a source using a month name now gets English names; Vaadin number
+      and date fields also follow it. Both are intended, but they are a visible change from the old NL default.
+- [ ] `?lang=` on `/ical`, `/pub/ical`, `/sitemap.xml`, `/robots.txt` and `/logo` still writes a `Set-Cookie`
+      (the interceptor is registered for every MVC handler). The bodies stay neutral, but a shared cache that
+      respects cookies would stop caching them; restrict the interceptor's path patterns if that ever matters.

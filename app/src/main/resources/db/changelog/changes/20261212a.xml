@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+		http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="20261212a" author="tom">
+        <createTable tableName="settings_translation">
+            <column name="id" type="bigint" autoIncrement="true" startWith="1">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="lazylock" type="bigint" defaultValue="1">
+                <constraints nullable="false"/>
+            </column>
+            <column name="locale" type="varchar(8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="title" type="varchar(255)">
+                <constraints nullable="true"/>
+            </column>
+            <column name="subtitle" type="varchar(255)">
+                <constraints nullable="true"/>
+            </column>
+            <column name="disclaimer" type="nvarchar(1000)">
+                <constraints nullable="true"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint constraintName="settings_translation__locale"
+                             tableName="settings_translation"
+                             columnNames="locale"/>
+    </changeSet>
+</databaseChangeLog>

@@ -56,6 +56,12 @@ public class R {
     }
 
     @Autowired
+    SettingsTranslationRepo settingsTranslationRepo;
+    static public SettingsTranslationRepo settingsTranslation() {
+        return R.singleton.settingsTranslationRepo;
+    }
+
+    @Autowired
     LabelGroupRepo labelGroupRepo;
     static public LabelGroupRepo labelGroup() {
         return R.singleton.labelGroupRepo;

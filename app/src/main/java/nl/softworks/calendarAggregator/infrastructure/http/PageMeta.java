@@ -1,6 +1,7 @@
 package nl.softworks.calendarAggregator.infrastructure.http;
 
 import nl.softworks.calendarAggregator.domain.entity.Settings;
+import nl.softworks.calendarAggregator.domain.service.SiteText;
 
 /**
  * What the head of a public page tells a search engine: the title, the description, the address a crawler
@@ -10,21 +11,26 @@ import nl.softworks.calendarAggregator.domain.entity.Settings;
  * (lat/lon/distance/labels, and any parameter added later) makes a variant that should not compete in the
  * index: those answer {@code noindex, follow} and point their canonical at the calendar.
  * <p>
- * Pure: it reads the values it needs from {@link Settings} and the base url, so it can be unit tested without
- * a database.
+ * Pure: it reads the values it needs from {@link Settings} and {@link SiteText}, so it can be unit tested
+ * without a database.
  */
 public record PageMeta(String title, String description, String canonicalUrl, String robots,
                        String ogImageUrl, String structuredData) {
 
     /** The two public views of the same agenda. */
     public enum View {
-        CALENDAR("dance calendar"),
-        LIST("dance events");
+        CALENDAR("calendar"),
+        LIST("list");
 
-        private final String noun;
+        private final String key;
 
-        View(String noun) {
-            this.noun = noun;
+        View(String key) {
+            this.key = key;
+        }
+
+        /** The message bundle key of the view, e.g. {@code pageMeta.title.calendar}. */
+        public String key() {
+            return key;
         }
     }
 
@@ -32,21 +38,23 @@ public record PageMeta(String title, String description, String canonicalUrl, St
     private static final int DESCRIPTION_MAX = 155;
 
     /**
+     * @param settings the configured site, only read for the logo
+     * @param text the title, subtitle and disclaimer in the language of the page
+     * @param viewTitle what the page is, in the language of the page, e.g. "dance calendar"
      * @param baseUrl the public address of this deployment, without a trailing slash
-     * @param filtered whether the request carried a query string, i.e. the visitor is looking at a variant
+     * @param filtered whether the request carried a parameter that makes the page a variant
      */
-    public static PageMeta of(Settings settings, String baseUrl, View view, boolean filtered) {
-        String siteTitle = text(settings.title(), "Where Shall We Dance?");
-        String subtitle = text(settings.subtitle(), "Ballroom and latin");
+    public static PageMeta of(Settings settings, SiteText text, String viewTitle, String baseUrl,
+                              View view, boolean filtered) {
         boolean noindex = view == View.LIST || filtered;
         boolean hasLogo = settings.logo() != null && settings.logo().length > 0;
         return new PageMeta(
-                siteTitle + " – " + subtitle + " " + view.noun,
-                description(subtitle, settings.disclaimer()),
+                text.title() + " – " + viewTitle,
+                description(text.subtitle(), text.disclaimer()),
                 baseUrl + "/",
                 noindex ? "noindex, follow" : null,
                 hasLogo ? baseUrl + "/logo" : null,
-                structuredData(siteTitle, baseUrl));
+                structuredData(text.title(), baseUrl));
     }
 
     /** @return the subtitle plus as much of the disclaimer as a search result shows, cut at a word */

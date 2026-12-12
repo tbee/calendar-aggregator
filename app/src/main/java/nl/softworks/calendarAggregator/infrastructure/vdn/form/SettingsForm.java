@@ -19,9 +19,9 @@ public class SettingsForm extends FormLayout {
 
 	private final Binder<Settings> binder = new Binder<>();
 
-	private final TextField titleTextField = new TextField("Title");
-	private final TextField subtitleTextField = new TextField("Subtitle");
-	private final TextArea disclaimerTextField = new TextArea("Disclaimer");
+	private final TextField titleTextField = new TextField("Title (English)");
+	private final TextField subtitleTextField = new TextField("Subtitle (English)");
+	private final TextArea disclaimerTextField = new TextArea("Disclaimer (English)");
 	private final ImageUpload logoImageUpload = new ImageUpload()
 			.filetypes(new String[]{"image/jpeg", "image/png", "image/webp", "image/svg+xml"})
 			.maxFileSize(2 * 1024 * 1024)

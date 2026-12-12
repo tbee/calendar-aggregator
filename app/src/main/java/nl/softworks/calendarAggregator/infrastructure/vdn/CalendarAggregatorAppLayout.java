@@ -25,6 +25,7 @@ import nl.softworks.calendarAggregator.infrastructure.vdn.view.CalendarLocationA
 import nl.softworks.calendarAggregator.infrastructure.vdn.view.LabelGroupView;
 import nl.softworks.calendarAggregator.infrastructure.vdn.view.LabelView;
 import nl.softworks.calendarAggregator.infrastructure.vdn.view.PersonView;
+import nl.softworks.calendarAggregator.infrastructure.vdn.view.SettingsTranslationView;
 import nl.softworks.calendarAggregator.infrastructure.vdn.view.SettingsView;
 import nl.softworks.calendarAggregator.infrastructure.vdn.view.TimezoneView;
 import org.slf4j.Logger;
@@ -53,7 +54,8 @@ implements HasDynamicTitle {
 	final protected Tab labelTab = new Tab(VaadinIcon.TEXT_LABEL.create(), new Span("Labels") );
 	final protected Tab personTab = new Tab(VaadinIcon.USER.create(), new Span("Persons") );
 	final protected Tab settingsTab = new Tab(VaadinIcon.LIST.create(), new Span("Settings") );
-	final protected Tabs tabs = new Tabs(overviewTab, timezoneTab, labelGroupTab, labelTab, personTab, settingsTab);
+	final protected Tab settingsTranslationTab = new Tab(VaadinIcon.GLOBE.create(), new Span("Translations") );
+	final protected Tabs tabs = new Tabs(overviewTab, timezoneTab, labelGroupTab, labelTab, personTab, settingsTab, settingsTranslationTab);
 
 	@Override
 	public String getPageTitle() {
@@ -126,6 +128,9 @@ implements HasDynamicTitle {
 			}
 			if (event.getSelectedTab().equals(settingsTab)) {
 				UI.getCurrent().navigate(SettingsView.class);
+			}
+			if (event.getSelectedTab().equals(settingsTranslationTab)) {
+				UI.getCurrent().navigate(SettingsTranslationView.class);
 			}
 		});
 		addToDrawer(tabs);

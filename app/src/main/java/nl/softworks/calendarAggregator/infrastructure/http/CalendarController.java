@@ -6,16 +6,21 @@ import nl.softworks.calendarAggregator.domain.entity.CalendarEvent;
 import nl.softworks.calendarAggregator.domain.entity.Label;
 import nl.softworks.calendarAggregator.domain.entity.Settings;
 import nl.softworks.calendarAggregator.domain.interfaces.R;
+import nl.softworks.calendarAggregator.domain.service.SiteText;
+import nl.softworks.calendarAggregator.domain.service.SiteTextService;
 import org.apache.commons.lang3.tuple.Pair;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.env.Environment;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.util.HtmlUtils;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -24,7 +29,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.TextStyle;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -47,15 +55,26 @@ public class CalendarController {
     @Autowired
     private Environment environment;
 
+    @Autowired
+    private MessageSource messageSource;
+
+    @Autowired
+    private SiteTextService siteTextService;
+
     private void prepareTemplate(Model model, HttpServletRequest request, PageMeta.View view, Long locationId,
                                  Double lat, Double lon, Integer distance,
                                  List<Label> labelInclude, List<Label> labelExclude,
                                  Boolean showHidden) {
         Settings settings = Settings.get();
         String baseUrl = baseUrl();
+        Locale locale = LocaleContextHolder.getLocale();
+        SiteText text = siteTextService.forLocale(settings, locale);
+        PageLocale pageLocale = PageLocale.of(locale);
         model.addAttribute("settings", settings);
         model.addAttribute("baseUrl", baseUrl);
         model.addAttribute("request", request);
+        model.addAttribute("text", text);
+        model.addAttribute("pageLocale", pageLocale);
         model.addAttribute("lat", lat);
         model.addAttribute("lon", lon);
         model.addAttribute("distance", distance);
@@ -66,16 +85,26 @@ public class CalendarController {
         // Only the parameters the visitor actually set: an empty filter must not put a query string on every
         // link, because the pages without one are the addresses that may be indexed.
         String filterQueryString = filterQueryString(locationId, lat, lon, distance, labelInclude, labelExclude, showHidden);
-        model.addAttribute("filterQuerySuffix", filterQueryString.isEmpty() ? "" : "?" + filterQueryString);
+        String filterQuerySuffix = joinQuery(filterQueryString, pageLocale.queryString());
+        String filterQuerySuffixWithoutLang = joinQuery(filterQueryString);
+        model.addAttribute("filterQuerySuffix", filterQuerySuffix);
+        model.addAttribute("filterQuerySuffixWithoutLang", filterQuerySuffixWithoutLang);
 
-        // The bare calendar is the page; a query string makes a variant of it, which a search engine must not
-        // index (the canonical in the page points back at the calendar itself).
-        boolean filtered = request.getQueryString() != null && !request.getQueryString().isBlank();
-        model.addAttribute("pageMeta", PageMeta.of(settings, baseUrl, view, filtered));
+        // The messages with a link do not escape their argument, so the urls are escaped here.
+        model.addAttribute("listLinkHtml", HtmlUtils.htmlEscape(baseUrl + "/list" + filterQuerySuffix));
+        model.addAttribute("calendarLinkHtml", HtmlUtils.htmlEscape(baseUrl + "/" + filterQuerySuffix));
+        model.addAttribute("icalLinkHtml", HtmlUtils.htmlEscape(baseUrl + "/ical" + filterQuerySuffixWithoutLang));
+
+        // The bare calendar is the page; a parameter makes a variant of it, which a search engine must not
+        // index (the canonical in the page points back at the calendar itself). The language parameter does not
+        // make a variant: all languages are the same page.
+        String viewTitle = messageSource.getMessage("pageMeta.title." + view.key(), new Object[]{text.subtitle()}, locale);
+        model.addAttribute("pageMeta", PageMeta.of(settings, text, viewTitle, baseUrl, view, hasNonLocaleParameters(request)));
     }
 
-    private static String filterQueryString(Long locationId, Double lat, Double lon, Integer distance,
-                                            List<Label> labelInclude, List<Label> labelExclude, Boolean showHidden) {
+    // @return the query string of the parameters that actually have a value, without the question mark
+    static String filterQueryString(Long locationId, Double lat, Double lon, Integer distance,
+                                    List<Label> labelInclude, List<Label> labelExclude, Boolean showHidden) {
         List<String> parameters = new ArrayList<>();
         if (locationId != null) {
             parameters.add("locationId=" + locationId);
@@ -95,6 +124,20 @@ public class CalendarController {
             parameters.add("showHidden=" + showHidden);
         }
         return String.join("&", parameters);
+    }
+
+    // @return the parts as one query string with a question mark, or an empty string when all parts are empty
+    static String joinQuery(String... parts) {
+        String query = Arrays.stream(parts)
+                .filter(part -> part != null && !part.isBlank())
+                .collect(Collectors.joining("&"));
+        return query.isEmpty() ? "" : "?" + query;
+    }
+
+    // @return whether the request carries a parameter other than the language, which makes the page a variant
+    static boolean hasNonLocaleParameters(HttpServletRequest request) {
+        return Collections.list(request.getParameterNames()).stream()
+                .anyMatch(name -> !"lang".equals(name));
     }
 
     // example http://localhost:8080/list
@@ -134,8 +177,9 @@ public class CalendarController {
         // When
         // Use non-breaking hyphens inside the date so the first column can only wrap at spaces,
         // not in the middle of the date notation.
-        DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern("E yyyy\u2011MM\u2011dd HH:mm");
-        DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm");
+        Locale locale = LocaleContextHolder.getLocale();
+        DateTimeFormatter dateTimeFormatter = DisplayFormats.dateTime(messageSource, locale);
+        DateTimeFormatter timeFormatter = DisplayFormats.time(messageSource, locale);
         Map<CalendarEvent, String> eventToWhen = events.stream()
                 .map(event -> Pair.of(event,
                         dateTimeFormatter.format(event.startDateTimeInZone(viewZoneId))
@@ -178,10 +222,12 @@ public class CalendarController {
         List<Label> labelsInclude = labelsNameToEntities(labelNamesInclude);
         List<Label> labelsExclude = labelsNameToEntities(labelNamesExclude);
         prepareTemplate(model, request, PageMeta.View.CALENDAR, locationId, lat, lon, distance, labelsInclude, labelsExclude, showHidden);
-        DateTimeFormatter mmmdd = DateTimeFormatter.ofPattern("MMM dd", Locale.ENGLISH);
-        DateTimeFormatter hhmm = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH);
+        Locale locale = LocaleContextHolder.getLocale();
+        DateTimeFormatter mmmdd = DisplayFormats.monthDay(messageSource, locale);
+        DateTimeFormatter hhmm = DisplayFormats.time(messageSource, locale);
         model.addAttribute("mmmdd", mmmdd);
         model.addAttribute("hhmm", hhmm);
+        model.addAttribute("weekdayNames", weekdayNames(locale));
 
         // Default parameter values
         if (numberOfWeeks == null || numberOfWeeks == 0) {
@@ -228,7 +274,7 @@ public class CalendarController {
 
         // The description of an event
         Map<CalendarEvent, String> eventToTooltip = events.stream()
-                .map(ce -> Pair.of(ce, (ce.determineSubject().isBlank() ? "See the website" : ce.determineSubject())))
+                .map(ce -> Pair.of(ce, (ce.determineSubject().isBlank() ? messageSource.getMessage("event.seeTheWebsite", null, locale) : ce.determineSubject())))
                 .collect(Collectors.toMap(Pair::getLeft, Pair::getRight));
         model.addAttribute("eventToTooltip", eventToTooltip);
 
@@ -273,6 +319,24 @@ public class CalendarController {
                 .map(l -> R.label().findByName(l).orElse(null))
                 .filter(Objects::nonNull)
                 .toList();
+    }
+
+    // The names of the days of the week, Monday first, capitalised the way a title starts.
+    static List<String> weekdayNames(Locale locale) {
+        return Arrays.stream(DayOfWeek.values())
+                .map(day -> upperFirst(day.getDisplayName(TextStyle.FULL, locale)))
+                .toList();
+    }
+
+    // the first code point, not the first char, so a name that starts with an accent is not cut in half
+    private static String upperFirst(String value) {
+        if (value == null || value.isEmpty()) {
+            return value;
+        }
+        int firstCodePoint = value.codePointAt(0);
+        int firstLength = Character.charCount(firstCodePoint);
+        // Character.toUpperCase(int) is locale independent, unlike String.toUpperCase() which uses the default locale
+        return new String(Character.toChars(Character.toUpperCase(firstCodePoint))) + value.substring(firstLength);
     }
 
     // https://www.baeldung.com/java-find-distance-between-points

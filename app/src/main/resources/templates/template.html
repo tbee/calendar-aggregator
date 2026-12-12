@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light" th:fragment="template(header,body)">
+<html th:lang="${pageLocale.tag}" data-theme="light" th:fragment="template(header,body)">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,13 +8,13 @@
     <meta name="robots" th:if="${pageMeta.robots != null}" th:content="${pageMeta.robots}">
     <link rel="canonical" th:href="${pageMeta.canonicalUrl}">
     <meta property="og:type" content="website">
-    <meta property="og:site_name" th:content="${settings.title()}">
+    <meta property="og:site_name" th:content="${text.title}">
     <meta property="og:title" th:content="${pageMeta.title}">
     <meta property="og:description" th:content="${pageMeta.description}">
     <meta property="og:url" th:content="${pageMeta.canonicalUrl}">
     <meta property="og:image" th:if="${pageMeta.ogImageUrl != null}" th:content="${pageMeta.ogImageUrl}">
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
-    <link rel="alternate" type="text/calendar" th:href="${baseUrl + '/ical' + filterQuerySuffix}">
+    <link rel="alternate" type="text/calendar" th:href="${baseUrl + '/ical' + filterQuerySuffixWithoutLang}">
     <script type="application/ld+json" th:utext="${pageMeta.structuredData}"></script>
     <script src="https://unpkg.com/htmx.org@2.0.4"></script>
     <script src="https://unpkg.com/idiomorph@0.3.0/dist/idiomorph-ext.min.js"></script>
@@ -159,12 +159,12 @@
 <section class="section">
     <div class="titleblock pagewidth">
         <div>
-            <h1 class="title" th:text="${settings.title()}">...</h1>
-            <h2 class="subtitle" th:text="${settings.subtitle()}">...</h2>
-            <div class="block pagewidth" th:text="${settings.disclaimer()}">...</div>
+            <h1 class="title" th:text="${text.title}">...</h1>
+            <h2 class="subtitle" th:text="${text.subtitle}">...</h2>
+            <div class="block pagewidth" th:text="${text.disclaimer}">...</div>
         </div>
         <div class="logo" th:if="${settings.logo()}">
-            <img src="/logo" alt="logo"/>
+            <img src="/logo" th:alt="#{image.logo.alt}"/>
         </div>
     </div>
     <div id="iconbar" class="block alignright pagewidth">
@@ -179,63 +179,68 @@
     <th:block th:replace="${body}" />
 
     <div class="notification pagewidth" style="margin-top:10px;">
-        <p>
-            This data is available in:
+        <p th:text="#{text.available}">
+            This data is also available as:
         </p>
         <ul>
-            <li class="bullet"><a th:href="${baseUrl + '/list' + filterQuerySuffix}">List</a> form</li>
-            <li class="bullet"><a th:href="${baseUrl + '/' + filterQuerySuffix}">Calendar</a> form</li>
-            <li class="bullet">For including in e.g. Google calendar by adding an external URL calendar using the following URL: <a th:href="${baseUrl + '/ical' + filterQuerySuffix}" target="_blank" th:text="${baseUrl + '/ical'}">...</a></li>
+            <li class="bullet" th:utext="#{text.available.list(${listLinkHtml})}"><a href="...">list view</a></li>
+            <li class="bullet" th:utext="#{text.available.calendar(${calendarLinkHtml})}"><a href="...">calendar view</a></li>
+            <li class="bullet" th:utext="#{text.available.ical(${icalLinkHtml})}"><a href="..." target="_blank">...</a></li>
         </ul>
     </div>
     <div class="notification pagewidth">
         <form id="paramsForm" method="get">
+            <input type="hidden" name="lang" th:if="${!pageLocale.english}" th:value="${pageLocale.tag}"/>
             <div class="field">
-                <p>
+                <p th:text="#{text.filter.intro}">
                     You can limit the amount of entries by filtering on distance (as the crow flies) or by label.
-                    For distance you need to determine the decimal latitude and longitude of where you live, for example by using <a href="https://www.google.com/maps/" target="_blank">Google maps</a>.
+                </p>
+                <p th:with="mapsUrl='https://www.google.com/maps/'" th:utext="#{text.filter.distance(${mapsUrl})}">
+                    For distance you need the decimal latitude and longitude of where you live.
+                </p>
+                <p th:text="#{text.filter.allParams}">
                     All parameters can also be applied to the ical url.
                 </p>
             </div>
             <div class="field is-horizontal">
                 <div class="field-label is-normal">
-                    <label class="label">Latitude</label>
+                    <label class="label" th:text="#{field.latitude}">Latitude</label>
                 </div>
                 <div class="field-body">
                     <div class="field">
                         <p class="control">
-                            <input name="lat" class="input" type="number" step="0.0000001" min="-90.0" max="90.0" placeholder="e.g. 51.9214012" th:value="${lat}"/>
+                            <input name="lat" class="input" type="number" step="0.0000001" min="-90.0" max="90.0" th:placeholder="#{field.latitude.placeholder}" th:value="${lat}"/>
                         </p>
                     </div>
                 </div>
             </div>
             <div class="field is-horizontal">
                 <div class="field-label is-normal">
-                    <label class="label">Longitude</label>
+                    <label class="label" th:text="#{field.longitude}">Longitude</label>
                 </div>
                 <div class="field-body">
                     <div class="field">
                         <p class="control">
-                            <input name="lon" class="input" type="number" step="0.0000001" min="-180.0" max="180.0" placeholder="e.g 6.5761531" th:value="${lon}"/>
+                            <input name="lon" class="input" type="number" step="0.0000001" min="-180.0" max="180.0" th:placeholder="#{field.longitude.placeholder}" th:value="${lon}"/>
                         </p>
                     </div>
                 </div>
             </div>
             <div class="field is-horizontal">
                 <div class="field-label is-normal">
-                    <label class="label">Distance</label>
+                    <label class="label" th:text="#{field.distance}">Distance</label>
                 </div>
                 <div class="field-body">
                     <div class="field">
                         <p class="control">
-                            <input name="distance" class="input" type="number" step="1" min="0" max="500" placeholder="e.g. 50" th:value="${distance}"/>
+                            <input name="distance" class="input" type="number" step="1" min="0" max="500" th:placeholder="#{field.distance.placeholder}" th:value="${distance}"/>
                         </p>
                     </div>
                 </div>
             </div>
             <div class="field is-horizontal">
                 <div class="field-label is-normal">
-                    <label class="label">Must have</label>
+                    <label class="label" th:text="#{field.mustHave}">Must have</label>
                 </div>
                 <div class="field-body">
                     <div class="field">
@@ -252,7 +257,7 @@
             </div>
             <div class="field is-horizontal">
                 <div class="field-label is-normal">
-                    <label class="label">May not have</label>
+                    <label class="label" th:text="#{field.mayNotHave}">May not have</label>
                 </div>
                 <div class="field-body">
                     <div class="field">
@@ -273,8 +278,8 @@
                 <div class="field-body">
                     <div class="field">
                         <p class="control">
-                            <input class="button is-primary" type="submit" value="Go!"/>
-                            <a th:href="${baseUrl + request.requestURI}" class="button">Clear all</a>
+                            <input class="button is-primary" type="submit" th:value="#{button.go}"/>
+                            <a th:href="${baseUrl + request.requestURI + pageLocale.suffix}" class="button" th:text="#{button.clear}">Clear all</a>
                         </p>
                     </div>
                 </div>

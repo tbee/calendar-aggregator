@@ -171,13 +171,7 @@
         <table id="calendar" class="table">
             <thead>
             <tr>
-                <td style="width:12%;"><span class="weekday">Monday</span></td>
-                <td style="width:12%;"><span class="weekday">Tuesday</span></td>
-                <td style="width:12%;"><span class="weekday">Wednesday</span></td>
-                <td style="width:12%;"><span class="weekday">Thursday</span></td>
-                <td style="width:12%;"><span class="weekday">Friday</span></td>
-                <td style="width:12%;"><span class="weekday">Saturday</span></td>
-                <td style="width:12%;"><span class="weekday">Sunday</span></td>
+                <td style="width:12%;" th:each="weekday : ${weekdayNames}"><span class="weekday" th:text="${weekday}">Monday</span></td>
             </tr>
             </thead>
             <tbody>
@@ -201,8 +195,8 @@
                                                 <span class="event-text" th:text="${eventToText.get(event)}"></span>
                                             </span>
                                             <span class="event-links">
-                                                <a th:href="${event.calendarSource().determineUrl()}" target="_blank" title="Open website"><i class="fas fa-arrow-up-right-from-square fa-sm"></i></a>
-                                                <a th:href="${event.calendarSource().calendarLocation().determineGoogleMapURL()}" target="_blank" title="Open in Google Maps"><i class="fas fa-map-pin fa-sm"></i></a>
+                                                <a th:href="${event.calendarSource().determineUrl()}" target="_blank" th:title="#{event.openWebsite}"><i class="fas fa-arrow-up-right-from-square fa-sm"></i></a>
+                                                <a th:href="${event.calendarSource().calendarLocation().determineGoogleMapURL()}" target="_blank" th:title="#{event.openInGoogleMaps}"><i class="fas fa-map-pin fa-sm"></i></a>
                                             </span>
                                             <span class="event-tooltip-text" th:text="${eventToTooltip.get(event)}">...</span>
                                             <span class="event-labels" th:if="${!eventToLabels.get(event).isEmpty()}">
@@ -222,7 +216,7 @@
         </table>
         <div class="centered" style="width: 100%;">
             <span id="showMore" class="icon" style="width:50px; margin-bottom: 20px;">
-                <a th:hx-get="${baseUrl + '/?numberOfWeeks=' + (numberOfWeeks + 4)}" hx-select="#calendarwrapper" hx-target="#calendarwrapper" hx-swap="outerHTML" hx-indicator="#spinner">
+                <a th:hx-get="${baseUrl + '/?numberOfWeeks=' + (numberOfWeeks + 4) + pageLocale.ampSuffix}" hx-select="#calendarwrapper" hx-target="#calendarwrapper" hx-swap="outerHTML" hx-indicator="#spinner">
                     <svg id="showMoreSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" width="100" height="30">
                         <circle cx="10" cy="10" r="4" />
                         <circle cx="20" cy="10" r="4" />
